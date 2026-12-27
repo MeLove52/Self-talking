@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE xbel PUBLIC "+//IDN python.org//DTD XML Bookmark Exchange Language 1.0//EN//XML" "http://www.python.org/topics/xml/dtds/xbel-1.0.dtd">
+<xbel version="1.0">
+<!--- highestId :10: for Floccus bookmark sync browser extension -->
+  <folder id="1">
+    <title>来源</title>
+    <folder id="2">
+      <title>Edge</title>
+      <bookmark href="https://github.com/floccusaddon/floccus" id="6">
+        <title>floccus · 跨浏览器书签同步</title>
+        <info>
+          <metadata owner="https://floccus.org">
+            <tag>来源/Edge</tag>
+          </metadata>
+        </info>
+      </bookmark>
+    </folder>
+    <folder id="3">
+      <title>Firefox</title>
+    </folder>
+    <folder id="4">
+      <title>Zen</title>
+    </folder>
+  </folder>
+  <folder id="5">
+    <title>未分类</title>
+  </folder>
+</xbel>

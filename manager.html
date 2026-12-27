@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>统一书签管理 · GitHub + floccus</title>
+<style>
+  :root { --bg:#fafafa; --fg:#1f2328; --muted:#656d76; --line:#d8dee4; --accent:#0969da; --danger:#cf222e; --panel:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Microsoft YaHei", system-ui, sans-serif; font-size:14px; color:var(--fg); background:var(--bg); line-height:1.55; }
+  header { background:var(--panel); border-bottom:1px solid var(--line); padding:16px 24px; }
+  h1 { margin:0; font-size:20px; font-weight:600; }
+  .sub { color:var(--muted); font-size:12px; margin-top:4px; }
+  main { max-width:960px; margin:0 auto; padding:20px 24px 60px; }
+  section { background:var(--panel); border:1px solid var(--line); padding:16px 20px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 12px; font-weight:600; border-bottom:1px solid var(--line); padding-bottom:8px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  input, select, button { font-family:inherit; font-size:13px; padding:7px 9px; border:1px solid var(--line); background:#fff; color:var(--fg); }
+  input:focus, select:focus { outline:1px solid var(--accent); border-color:var(--accent); }
+  button { cursor:pointer; background:#f6f8fa; }
+  button:hover { background:#eaeef2; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.primary:hover { background:#0550ae; }
+  button.danger { color:var(--danger); padding:2px 7px; font-size:12px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:10px; }
+  #status { font-size:12px; color:var(--muted); min-height:20px; margin-top:8px; }
+  #status.err { color:var(--danger); }
+  .group { margin-top:14px; }
+  .group h3 { font-size:14px; margin:0 0 6px; font-weight:600; }
+  ul { list-style:none; padding:0; margin:0; }
+  li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px dashed var(--line); }
+  li a { color:var(--accent); text-decoration:none; word-break:break-all; }
+  li a:hover { text-decoration:underline; }
+  .meta { font-size:11px; color:var(--muted); margin-left:6px; white-space:nowrap; }
+  .url { font-size:11px; color:var(--muted); display:block; word-break:break-all; }
+  .tag { font-size:11px; border:1px solid var(--line); padding:1px 5px; color:var(--muted); white-space:nowrap; }
+  #empty { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>统一书签管理</h1>
+  <div class="sub">GitHub 私有仓库 bookmarks.xbel ↔ 各浏览器 floccus 原生书签双向同步</div>
+</header>
+<main>
+  <section>
+    <h2>1. 连接 GitHub</h2>
+    <div class="grid">
+      <div><label for="owner">用户名 / Owner</label><input id="owner" placeholder="your-name"></div>
+      <div><label for="repo">仓库名 Repo</label><input id="repo" value="bookmarks-sync"></div>
+      <div><label for="branch">分支 Branch</label><input id="branch" value="main"></div>
+      <div><label for="path">文件路径 Path</label><input id="path" value="bookmarks.xbel"></div>
+    </div>
+    <div style="margin-top:10px;"><label for="token">Fine-grained PAT（仅该仓库 Contents: Read and write）</label><input id="token" type="password" style="width:100%;" placeholder="github_pat_..."></div>
+    <div class="row">
+      <button id="btn-save-cfg">保存配置到本机</button>
+      <button id="btn-load" class="primary">加载书签</button>
+      <a id="repo-link" href="#" target="_blank" rel="noopener" style="font-size:12px;color:var(--accent);">打开仓库</a>
+    </div>
+    <div class="hint">Token 仅保存在当前浏览器 localStorage，不会上传第三方；请勿在公用电脑上使用。</div>
+    <div id="status"></div>
+  </section>
+
+  <section>
+    <h2>2. 新增书签</h2>
+    <div class="grid">
+      <div style="grid-column:span 2;"><label for="new-url">URL</label><input id="new-url" style="width:100%;" placeholder="https://example.com"></div>
+      <div style="grid-column:span 2;"><label for="new-title">标题</label><input id="new-title" style="width:100%;" placeholder="留空则使用 URL"></div>
+      <div><label for="new-source">来源 Tag（自动识别，可改）</label><select id="new-source"><option>Edge</option><option>Firefox</option><option>Zen</option><option>未分类</option></select></div>
+      <div><label for="new-tag">附加标签（可选，逗号分隔）</label><input id="new-tag" placeholder="论文, 工具"></div>
+    </div>
+    <div class="row"><button id="btn-add" class="primary">添加到列表</button><button id="btn-commit" class="primary">提交到 GitHub（同步到所有浏览器）</button></div>
+    <div class="hint">提交后，各浏览器的 floccus 会在变更触发或默认 15 分钟内拉取，书签出现在各自原生书签管理器中。</div>
+  </section>
+
+  <section>
+    <h2>3. 当前书签</h2>
+    <div class="row" style="margin-top:0;">
+      <input id="search" placeholder="搜索标题或 URL" style="flex:1;min-width:180px;">
+      <select id="filter-source"><option value="">全部来源</option><option>Edge</option><option>Firefox</option><option>Zen</option><option>未分类</option></select>
+      <span id="count" class="hint" style="margin:0;"></span>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<script>
+const OWNER = 'https://floccus.org';
+const $ = (id) => document.getElementById(id);
+let doc = null, sha = null, dirty = false;
+
+function status(msg, isErr = false) {
+  const el = $('status');
+  el.textContent = msg;
+  el.className = isErr ? 'err' : '';
+}
+function decodeB64(s) {
+  const bin = atob(s.replace(/\s/g, ''));
+  return new TextDecoder('utf-8').decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+function encodeB64(s) {
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+function apiUrl() {
+  const o = encodeURIComponent($('owner').value.trim());
+  const r = encodeURIComponent($('repo').value.trim());
+  const p = $('path').value.trim().replace(/^\/+/, '');
+  return `https://api.github.com/repos/${o}/${r}/contents/${p}`;
+}
+function headers() {
+  return {
+    'Accept': 'application/vnd.github+json',
+    'Authorization': 'Bearer ' + $('token').value.trim()
+  };
+}
+function detectSource() {
+  const ua = navigator.userAgent;
+  if (/Edg\//.test(ua)) return 'Edge';
+  if (/Zen/i.test(ua)) return 'Zen';
+  return 'Firefox';
+}
+function nextId() {
+  let max = 0;
+  doc.querySelectorAll('[id]').forEach(el => {
+    const n = parseInt(el.getAttribute('id'), 10);
+    if (!isNaN(n) && n > max) max = n;
+  });
+  return max + 1;
+}
+function updateHighestId(id) {
+  const walker = document.createTreeWalker(doc, NodeFilter.SHOW_COMMENT);
+  let c;
+  while ((c = walker.nextNode())) {
+    if (/highestId\s*:/.test(c.nodeValue)) {
+      c.nodeValue = ` highestId :${id}: for Floccus bookmark sync browser extension `;
+    }
+  }
+}
+function folderByTitle(parent, title) {
+  return Array.from(parent.children).find(c => c.tagName === 'folder' && (c.querySelector(':scope > title')?.textContent || '').trim() === title);
+}
+function ensureFolder(parent, title) {
+  let f = folderByTitle(parent, title);
+  if (!f) {
+    f = doc.createElement('folder');
+    f.setAttribute('id', String(nextId()));
+    const t = doc.createElement('title');
+    t.textContent = title;
+    f.appendChild(t);
+    parent.appendChild(f);
+  }
+  return f;
+}
+function tagsOf(bm) {
+  const out = [];
+  bm.querySelectorAll(':scope > info > metadata').forEach(m => {
+    if (m.getAttribute('owner') !== OWNER) return;
+    m.querySelectorAll(':scope > tag').forEach(t => {
+      const v = (t.textContent || '').trim();
+      if (v && !out.includes(v)) out.push(v);
+    });
+  });
+  return out;
+}
+function sourceOf(bm, tags) {
+  for (const t of tags) if (t.startsWith('来源/')) return t.split('/')[1];
+  let cur = bm.parentElement;
+  const chain = [];
+  while (cur && cur.tagName !== 'xbel') {
+    chain.unshift((cur.querySelector(':scope > title')?.textContent || '').trim());
+    cur = cur.parentElement;
+  }
+  for (let i = 0; i < chain.length; i++) {
+    if (chain[i] === '来源' && chain[i + 1]) return chain[i + 1];
+  }
+  return '未分类';
+}
+function allBookmarks() {
+  return Array.from(doc.querySelectorAll('bookmark')).map(bm => {
+    const tags = tagsOf(bm);
+    return {
+      node: bm,
+      title: (bm.querySelector(':scope > title')?.textContent || '').trim() || bm.getAttribute('href'),
+      url: bm.getAttribute('href') || '',
+      tags,
+      source: sourceOf(bm, tags)
+    };
+  });
+}
+function render() {
+  const list = $('list');
+  list.innerHTML = '';
+  if (!doc) { $('count').textContent = ''; return; }
+  const kw = $('search').value.trim().toLowerCase();
+  const fs = $('filter-source').value;
+  const items = allBookmarks().filter(b =>
+    (!fs || b.source === fs) &&
+    (!kw || b.title.toLowerCase().includes(kw) || b.url.toLowerCase().includes(kw))
+  );
+  $('count').textContent = `共 ${items.length} 条${dirty ? ' · 有未提交修改' : ''}`;
+  if (!items.length) { list.innerHTML = '<p id="empty">暂无书签</p>'; return; }
+  const groups = {};
+  items.forEach(b => { (groups[b.source] ||= []).push(b); });
+  Object.keys(groups).sort().forEach(src => {
+    const g = document.createElement('div');
+    g.className = 'group';
+    const h = document.createElement('h3');
+    h.textContent = `来源 / ${src}`;
+    g.appendChild(h);
+    const ul = document.createElement('ul');
+    groups[src].forEach(b => {
+      const li = document.createElement('li');
+      const left = document.createElement('div');
+      const a = document.createElement('a');
+      a.href = b.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = b.title;
+      const u = document.createElement('span'); u.className = 'url'; u.textContent = b.url;
+      left.appendChild(a); left.appendChild(u);
+      b.tags.filter(t => !t.startsWith('来源/')).forEach(t => {
+        const s = document.createElement('span'); s.className = 'tag'; s.textContent = '#' + t;
+        left.appendChild(s);
+      });
+      const del = document.createElement('button');
+      del.className = 'danger'; del.textContent = '删除';
+      del.onclick = () => { b.node.remove(); dirty = true; render(); };
+      li.appendChild(left); li.appendChild(del);
+      ul.appendChild(li);
+    });
+    g.appendChild(ul);
+    list.appendChild(g);
+  });
+}
+async function load() {
+  if (!$('owner').value.trim() || !$('token').value.trim()) {
+    status('请先填写 Owner 和 Token', true); return;
+  }
+  status('正在读取 GitHub...');
+  try {
+    const res = await fetch(apiUrl() + `?ref=${encodeURIComponent($('branch').value.trim())}`, { headers: headers() });
+    if (res.status === 404) { status('仓库中尚无 bookmarks.xbel，请先按 SOP 推送初始文件', true); return; }
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${await res.text()}`);
+    const data = await res.json();
+    sha = data.sha;
+    const xml = decodeB64(data.content);
+    const parsed = new DOMParser().parseFromString(xml, 'application/xml');
+    if (parsed.querySelector('parsererror') || parsed.documentElement.tagName !== 'xbel') {
+      throw new Error('XBEL 解析失败');
+    }
+    doc = parsed;
+    dirty = false;
+    render();
+    status(`已加载 ${allBookmarks().length} 条书签`);
+  } catch (e) { status('加载失败：' + e.message, true); }
+}
+async function commit() {
+  if (!doc || !sha) { status('请先加载书签', true); return; }
+  status('正在提交到 GitHub...');
+  try {
+    const serializer = new XMLSerializer();
+    const content = '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(doc.documentElement);
+    const res = await fetch(apiUrl(), {
+      method: 'PUT',
+      headers: { ...headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: 'update bookmarks via manager',
+        content: encodeB64(content),
+        sha,
+        branch: $('branch').value.trim()
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}（若 409 说明远端已被 floccus 更新，请重新加载）`);
+    const data = await res.json();
+    sha = data.content.sha;
+    dirty = false;
+    render();
+    status('已提交，等待各浏览器 floccus 同步');
+  } catch (e) { status('提交失败：' + e.message, true); }
+}
+function saveCfg() {
+  const cfg = ['owner','repo','branch','path','token'].reduce((o, k) => (o[k] = $(k).value.trim(), o), {});
+  localStorage.setItem('bookmark-hub-cfg', JSON.stringify(cfg));
+  applyCfg(cfg);
+  status('配置已保存到本机浏览器');
+}
+function applyCfg(cfg) {
+  ['owner','repo','branch','path','token'].forEach(k => { if (cfg[k] !== undefined) $(k).value = cfg[k]; });
+  const o = encodeURIComponent(cfg.owner || ''), r = encodeURIComponent(cfg.repo || '');
+  $('repo-link').href = `https://github.com/${o}/${r}`;
+}
+(function init() {
+  try { applyCfg(JSON.parse(localStorage.getItem('bookmark-hub-cfg') || '{}')); } catch (_) {}
+  $('new-source').value = detectSource();
+  $('btn-save-cfg').onclick = saveCfg;
+  $('btn-load').onclick = load;
+  $('btn-commit').onclick = commit;
+  $('search').oninput = render;
+  $('filter-source').onchange = render;
+  $('btn-add').onclick = () => {
+    if (!doc) { status('请先加载书签', true); return; }
+    let url = $('new-url').value.trim();
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    try { new URL(url); } catch (_) { status('URL 不合法', true); return; }
+    const title = $('new-title').value.trim() || url;
+    const source = $('new-source').value;
+    const extra = $('new-tag').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    const root = doc.documentElement;
+    const srcFolder = ensureFolder(ensureFolder(root, '来源'), source);
+    const id = nextId();
+    const bm = doc.createElement('bookmark');
+    bm.setAttribute('href', url);
+    bm.setAttribute('id', String(id));
+    const t = doc.createElement('title'); t.textContent = title; bm.appendChild(t);
+    const info = doc.createElement('info');
+    const meta = doc.createElement('metadata'); meta.setAttribute('owner', OWNER);
+    ['来源/' + source, ...extra].forEach(tag => {
+      const el = doc.createElement('tag'); el.textContent = tag; meta.appendChild(el);
+    });
+    info.appendChild(meta); bm.appendChild(info);
+    srcFolder.appendChild(bm);
+    updateHighestId(id);
+    $('new-url').value = ''; $('new-title').value = ''; $('new-tag').value = '';
+    dirty = true;
+    render();
+    status(`已添加「${title}」，点击「提交到 GitHub」生效`);
+  };
+})();
+</script>
+</body>
+</html>
