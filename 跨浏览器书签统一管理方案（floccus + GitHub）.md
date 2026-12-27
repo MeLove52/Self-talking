@@ -175,9 +175,3 @@ flowchart LR
 - xBrowserSync MV3 支持 Issue：<https://github.com/xbrowsersync/app/issues/486>
 - 书签同步助手（WebDAV 备选）：<https://github.com/Yueby/bookmark-syncer>
 
-## 关联笔记
-
-|   |   |
-| - | - |
-
-- [[BOOKMARKS|自动生成的书签索引]]
